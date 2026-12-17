@@ -19,6 +19,7 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  notes: string;
 }
 
 export interface DashboardPageProps {
@@ -117,6 +118,7 @@ const loadTasksForWorkspace = (ws: string): Task[] => {
             ? item.priority
             : 'Medium',
         dueDate: typeof item.dueDate === 'string' ? item.dueDate : '',
+        notes: typeof item.notes === 'string' ? item.notes : '',
       }));
   } catch {
     return [];
@@ -193,6 +195,7 @@ interface TaskCardProps {
   onChangeEditingTitle: (value: string) => void;
   onSaveEdit: (id: number) => void;
   onCancelEdit: () => void;
+  onOpenNotes: (task: Task) => void;
   onStatusChange: (id: number, status: TaskStatus) => void;
   onPriorityChange: (id: number, priority: TaskPriority) => void;
   onDueDateChange: (id: number, dueDate: string) => void;
@@ -207,6 +210,7 @@ const TaskCard: React.FC<TaskCardProps> = ({
   onChangeEditingTitle,
   onSaveEdit,
   onCancelEdit,
+  onOpenNotes,
   onStatusChange,
   onPriorityChange,
   onDueDateChange,
@@ -295,6 +299,23 @@ const TaskCard: React.FC<TaskCardProps> = ({
         <span style={{ fontWeight: 500, color: '#0f172a' }}>{task.title}</span>
       )}
 
+      {task.notes.trim() && (
+        <p
+          style={{
+            margin: 0,
+            fontSize: '0.82rem',
+            color: '#475569',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '460px',
+          }}
+          title={task.notes}
+        >
+          Note: {task.notes.trim()}
+        </p>
+      )}
+
       <div
         style={{
           display: 'flex',
@@ -366,6 +387,20 @@ const TaskCard: React.FC<TaskCardProps> = ({
           </option>
         ))}
       </select>
+      <button
+        type="button"
+        onClick={() => onOpenNotes(task)}
+        style={{
+          border: 'none',
+          background: 'transparent',
+          color: task.notes.trim() ? '#0f766e' : '#64748b',
+          cursor: 'pointer',
+          fontSize: '0.85rem',
+          fontWeight: 500,
+        }}
+      >
+        {task.notes.trim() ? 'Notes •' : 'Notes'}
+      </button>
       {!isEditing && (
         <button
           type="button"
@@ -399,6 +434,111 @@ const TaskCard: React.FC<TaskCardProps> = ({
   </div>
 );
 
+interface TaskNotesModalProps {
+  task: Task | null;
+  onClose: () => void;
+  onSaveNotes: (id: number, notes: string) => void;
+}
+
+const TaskNotesModal: React.FC<TaskNotesModalProps> = ({
+  task,
+  onClose,
+  onSaveNotes,
+}) => {
+  const [notesDraft, setNotesDraft] = useState('');
+
+  useEffect(() => {
+    setNotesDraft(task ? task.notes : '');
+  }, [task]);
+
+  if (!task) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveNotes(task.id, notesDraft);
+    onClose();
+  };
+
+  return (
+    <Modal isOpen={Boolean(task)} title={`Notes: ${task.title}`} onClose={onClose}>
+      <form
+        onSubmit={handleSubmit}
+        style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <Badge label={task.status} variant={STATUS_BADGE_MAP[task.status]} />
+          <Badge
+            label={`${task.priority} Priority`}
+            variant={PRIORITY_BADGE_MAP[task.priority]}
+          />
+          {task.dueDate && <Badge label={`Due ${task.dueDate}`} variant="neutral" />}
+        </div>
+
+        <div>
+          <label
+            htmlFor="taskNotesTextarea"
+            style={{
+              display: 'block',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              color: '#334155',
+              marginBottom: '0.35rem',
+            }}
+          >
+            Task Notes & Context
+          </label>
+          <textarea
+            id="taskNotesTextarea"
+            rows={4}
+            placeholder="Add links, blockers, acceptance criteria, or quick reminders..."
+            value={notesDraft}
+            onChange={(e) => setNotesDraft(e.target.value)}
+            style={{ ...INPUT_STYLES, resize: 'vertical' }}
+          />
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: '0.5rem',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: '#0284c7',
+              color: '#ffffff',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Save Notes
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
 interface CreateTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -407,6 +547,7 @@ interface CreateTaskModalProps {
     status: TaskStatus;
     priority: TaskPriority;
     dueDate: string;
+    notes: string;
   }) => void;
 }
 
@@ -419,6 +560,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   const [status, setStatus] = useState<TaskStatus>('In Progress');
   const [priority, setPriority] = useState<TaskPriority>('Medium');
   const [dueDate, setDueDate] = useState('');
+  const [notes, setNotes] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -429,12 +571,14 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       status,
       priority,
       dueDate,
+      notes,
     });
 
     setTitle('');
     setStatus('In Progress');
     setPriority('Medium');
     setDueDate('');
+    setNotes('');
     onClose();
   };
 
@@ -551,6 +695,29 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
           />
         </div>
 
+        <div>
+          <label
+            htmlFor="taskNotes"
+            style={{
+              display: 'block',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              color: '#334155',
+              marginBottom: '0.35rem',
+            }}
+          >
+            Notes (Optional)
+          </label>
+          <textarea
+            id="taskNotes"
+            rows={3}
+            placeholder="Optional context, links, or checklist notes..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            style={{ ...INPUT_STYLES, resize: 'vertical' }}
+          />
+        </div>
+
         <div
           style={{
             display: 'flex',
@@ -604,6 +771,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const [tasks, setTasks] = useState<Task[]>(() => loadTasksForWorkspace(workspace));
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [activeNotesTaskId, setActiveNotesTaskId] = useState<number | null>(null);
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
@@ -615,6 +783,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   useEffect(() => {
     setTasks(loadTasksForWorkspace(workspace));
+    setActiveNotesTaskId(null);
     setEditingTaskId(null);
     setEditingTitle('');
     setSearchQuery('');
@@ -637,16 +806,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     Blocked: tasks.filter((task) => task.status === 'Blocked').length,
   };
 
+  const activeNotesTask =
+    tasks.find((task) => task.id === activeNotesTaskId) ?? null;
+
   const handleCreateTask = ({
     title,
     status,
     priority,
     dueDate,
+    notes,
   }: {
     title: string;
     status: TaskStatus;
     priority: TaskPriority;
     dueDate: string;
+    notes: string;
   }) => {
     const newTask: Task = {
       id: Date.now(),
@@ -654,8 +828,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       status,
       priority,
       dueDate,
+      notes,
     };
     setTasks((prev) => [newTask, ...prev]);
+  };
+
+  const handleSaveNotes = (id: number, nextNotes: string) => {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, notes: nextNotes } : task))
+    );
   };
 
   const handleStartEdit = (task: Task) => {
@@ -704,11 +885,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     if (editingTaskId === id) {
       handleCancelEdit();
     }
+    if (activeNotesTaskId === id) {
+      setActiveNotesTaskId(null);
+    }
     setTasks((prev) => prev.filter((task) => task.id !== id));
   };
 
   const handleClearWorkspaceTasks = () => {
     setTasks([]);
+    setActiveNotesTaskId(null);
     setEditingTaskId(null);
     setEditingTitle('');
     setSearchQuery('');
@@ -728,9 +913,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const visibleTasks = tasks
     .filter((task) => {
-      const matchesSearch = task.title
-        .toLowerCase()
-        .includes(searchQuery.trim().toLowerCase());
+      const query = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        task.title.toLowerCase().includes(query) ||
+        task.notes.toLowerCase().includes(query);
       const matchesStatus =
         statusFilter === 'All' || task.status === statusFilter;
       const matchesPriority =
@@ -912,7 +1098,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             >
               <input
                 type="text"
-                placeholder="Search tasks by title..."
+                placeholder="Search tasks by title or notes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -1017,6 +1203,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 onChangeEditingTitle={setEditingTitle}
                 onSaveEdit={handleSaveEdit}
                 onCancelEdit={handleCancelEdit}
+                onOpenNotes={(selected) => setActiveNotesTaskId(selected.id)}
                 onStatusChange={handleStatusChange}
                 onPriorityChange={handlePriorityChange}
                 onDueDateChange={handleDueDateChange}
@@ -1031,6 +1218,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onCreateTask={handleCreateTask}
+      />
+
+      <TaskNotesModal
+        task={activeNotesTask}
+        onClose={() => setActiveNotesTaskId(null)}
+        onSaveNotes={handleSaveNotes}
       />
     </div>
   );
