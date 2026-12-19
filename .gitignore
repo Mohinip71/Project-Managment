@@ -1,0 +1,14 @@
+node_modules/
+backend/node_modules/
+backend/generated/
+backend/.env
+backend/.env.*
+!backend/.env.example
+dist/
+coverage/
+*.log
+
+.agents/
+.claude/
+.cursor/
+.devin/
